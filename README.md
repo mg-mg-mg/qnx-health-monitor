@@ -1,59 +1,134 @@
-# qnx-health-monitor
+# QNX Health Monitor
 
-A small POSIX health monitor for **QNX 8.0** targets. It samples process
-CPU use and system memory pressure, classifies each sample as
-`ok` / `warn` / `critical`, and emits one JSON object per line, so the
-output can be piped into a logger or a host-side dashboard during
-bring-up and field diagnostics.
+A dependency-free health monitor for QNX 8.0 targets that samples system memory pressure and its own sampling lateness, prints one JSON object per line by default, and exits nonzero when a threshold trips under the selected `--fail-on` policy, so a bring-up engineer or a CI job gets a verdict without installing a profiler.
 
-Only POSIX interfaces are used (`sysconf`, `times`, `clock_gettime`,
-`nanosleep`); the non-POSIX `_SC_PHYS_PAGES` / `_SC_AVPHYS_PAGES`
-constants are compile-time guarded, so the build does not depend on
-them. The same source is written for the QNX SDP 8.0 `qcc` driver
-(QEMU or hardware target) and builds with a host `cc` for testing.
-Host build and self-test are verified; the QNX target build/run
-evidence is recorded in the submission package once captured.
-The QNX connection is in `src/qnx_monitor.c` and the `qnx` Makefile
-target — not just in this README.
+## The problem it solves
+
+During QNX 8.0 board bring-up, there may be no profiler or dashboard on the target. One binary answers two questions. Is this target under memory pressure, and is the sampling loop keeping its timing promise?
+
+## Why QNX and real-time timing
+
+The monitor reports sampling lateness (jitter) as a first-class metric. `--rt` can raise the monitor to `SCHED_FIFO` priority so other work is less likely to delay its samples. The QNX build measures timing with QNX's high-resolution `ClockCycles()` counter.
+
+## Features
+
+- Finite runs and continuous watch mode.
+- JSON lines by default, with CSV available.
+- Configurable memory and jitter thresholds, with optional CI exit codes.
+- Optional `SCHED_FIFO` scheduling and an end-of-run summary on stderr.
+- Host-side pipeline that sends target JSON over SSH to `tools/summarize.sh` for a table, severity counts, and an exit status.
 
 ## Build and run
 
-- **QNX version:** QNX SDP 8.0 (QNX Everywhere, free for non-commercial use)
-- **Target:** aarch64le QEMU (or Raspberry Pi class hardware);
-  x86_64 QEMU also supported
-- **Toolchain:** `qcc` from QNX SDP 8.0
+### Host
+
+Use `cc` with C99 support and `make`.
 
 ```sh
-# On the host, with QNX SDP 8.0 installed and qnxsdp-env.sh sourced:
-make qnx                                # aarch64le
-make qnx QNX_TARGET=gcc_ntox86_64       # x86_64 QEMU
-
-# Copy to the target and run:
-scp qnx-health-monitor-qnx root@<target>:/tmp/
-ssh root@<target> /tmp/qnx-health-monitor-qnx --samples 10 --interval-ms 500
+make
+make test
+./healthmon -n 6 -i 1000
 ```
 
-Host test build (no QNX SDP needed):
+### QNX 8.0
+
+| Setting | Value |
+| --- | --- |
+| QNX version | QNX SDP 8.0 (QNX Everywhere) |
+| Toolchain | `qcc -Vgcc_ntoaarch64le` with the default `QNX_ABI` |
+| Target | `aarch64le`, QEMU or Raspberry Pi 5 class hardware |
+
+Replace `<target>` with the target's SSH address.
 
 ```sh
-make test                               # builds + runs --self-test
-./qnx-health-monitor --samples 5 --interval-ms 1000
+. ~/qnx800/qnxsdp-env.sh
+make qnx
+scp healthmon-qnx root@<target>:/tmp/
+ssh root@<target> "/tmp/healthmon-qnx -n 6 -i 1000"
 ```
 
-Example output:
+With the QNX QEMU target from QNX Everywhere, follow the QNX SDP 8.0 Quick Start guide, then run the same binary inside the guest.
+
+## Usage
+
+```text
+Usage: healthmon [options]
+  -n, --samples N          samples (default 5, 0 watches until stopped)
+  -w                     watch continuously, like --samples 0
+  -i, --interval-ms MS    interval (default 1000)
+      --warn PCT          memory warn threshold (default 70)
+      --critical PCT      memory critical threshold (default 90)
+      --jitter-warn MS    enable jitter health at this threshold
+      --jitter-critical MS  critical jitter (default 3x jitter warn)
+      --fail-on MODE      never, warn, or critical (default never)
+  -f, --format FMT        json or csv (default json)
+      --no-summary       suppress the stderr summary
+      --rt PRIO          try SCHED_FIFO before sampling
+  -q, --quiet            suppress samples and the CSV header
+  -v, --version          show the version and clock source
+  -h, --help             show this help
+      --self-test        run unit checks
+```
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | OK under the selected `--fail-on` policy. |
+| `2` | Usage or I/O error. |
+| `3` | A critical sample was seen with `--fail-on critical`. |
+| `4` | A warning or critical sample was seen with `--fail-on warn`. |
+
+`--self-test` returns `1` if a unit check fails.
+
+## Output
+
+JSON from `./healthmon -n 1` on the host.
 
 ```json
-{"sample":0,"cpu_pct":0.0,"mem_pct":42.1,"health":"ok"}
-{"sample":1,"cpu_pct":83.5,"mem_pct":55.0,"health":"warn"}
+{"sample":0,"t_ms":0,"interval_ms":1000,"self_cpu_pct":0.00,"mem_pct":33.19,"jitter_ms":0.0,"clock":"posix","health":"ok"}
+```
+
+CSV from `./healthmon -f csv -n 2 -i 100` on the host.
+
+```csv
+sample,t_ms,interval_ms,self_cpu_pct,mem_pct,jitter_ms,clock,health
+0,0,100,0.00,33.19,0.0,posix,ok
+1,100,100,0.00,33.19,0.2,posix,ok
+```
+
+The one-sample JSON run printed this summary to stderr.
+
+```text
+summary samples=1 worst=ok max_self_cpu_pct=0.00 max_mem_pct=33.19 max_jitter_ms=0.00 interval_ms=1000 clock=posix fail_on=never
+```
+
+Capture a target run and pass it to the host summarizer to display the samples and severity counts.
+
+```sh
+ssh root@target "/tmp/healthmon-qnx -n 200 -i 100" > run.jsonl; ./tools/summarize.sh < run.jsonl
 ```
 
 ## How it works
 
-- CPU: process user+system time from `times()`, divided by monotonic
-  wall time between samples.
-- Memory: `sysconf(_SC_PHYS_PAGES)` vs `sysconf(_SC_AVPHYS_PAGES)`.
-- Classification: `warn` above 70% on either axis, `critical` above 90%.
+- `mem_pct` is the percentage of system memory in use. It warns at 70% and is critical at 90% by default. Use `--warn` and `--critical` to change those thresholds.
+- `jitter_ms` is the amount by which the time between samples exceeds the configured interval, with a floor of zero. Jitter contributes to health only when `--jitter-warn` is given. `--jitter-critical` defaults to three times the warning threshold.
+- `self_cpu_pct` is the monitor's own CPU time as a percentage of the elapsed time between samples, printed with two decimals so that sub-0.1% overhead is still visible. The monitor reports it on every sample and never classifies it.
+
+Each sample takes the worst severity across the enabled axes, in order `ok`, `warn`, `critical`. A threshold applies as soon as its value is reached. The run retains its worst sample for the summary and the selected exit policy.
+
+## QNX evidence
+
+`src/probe_qnx.c` implements the `ClockCycles()` clock, and the `qnx` Makefile target builds `healthmon-qnx`. The entrant fills in the build and run evidence sheet when the binary runs on QNX 8.0. [QNX clock source](src/probe_qnx.c) · [Makefile](Makefile) · [QNX evidence sheet](docs/QNX-EVIDENCE.md)
+
+## Verified / not verified
+
+| Check | Status |
+| --- | --- |
+| Host build | Verified on this machine with a C99 compiler. |
+| Host self-test | Verified on this machine. |
+| Host integration suite | All 12 checks verified on this machine. The count includes the self-test and summarizer checks. |
+| Host summarizer | Verified on this machine for severity counts, exit statuses, and malformed input. |
+| QNX target build and run | Not verified by this repository's automated checks. |
 
 ## License
 
-MIT — see `LICENSE`.
+MIT.
