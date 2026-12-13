@@ -127,6 +127,7 @@ Each sample takes the worst severity across the enabled axes, in order `ok`, `wa
 | Host self-test | Verified on this machine. |
 | Host integration suite | All 12 checks verified on this machine. The count includes the self-test and summarizer checks. |
 | Host summarizer | Verified on this machine for severity counts, exit statuses, and malformed input. |
+| Host CI recipe | `ci/host-ci.yml` runs the same host checks on `ubuntu-latest`; copy it to `.github/workflows/ci.yml` to enable it. |
 | QNX target build and run | Not verified by this repository's automated checks. |
 
 ## License
