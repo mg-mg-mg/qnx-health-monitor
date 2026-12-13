@@ -20,6 +20,11 @@ int probe_monotonic(double *seconds)
 }
 
 #if !defined(__QNX__)
+const char *probe_clock_label(void)
+{
+    return PROBE_CLOCK_NAME;
+}
+
 int probe_clock_start(probe_clock_t *clock)
 {
     return probe_monotonic(&clock->origin);

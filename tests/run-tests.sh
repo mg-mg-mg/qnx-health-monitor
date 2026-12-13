@@ -25,10 +25,11 @@ printf '%s\n' 'ok self-test'
 expect_status 0 ./healthmon
 awk '
 BEGIN {
-    decimal = "[0-9]+\\.[0-9]+"
+    d2 = "[0-9]+\\.[0-9][0-9]"
+    d1 = "[0-9]+\\.[0-9]"
     row = "^\\{\"sample\":[0-9]+,\"t_ms\":[0-9]+,\"interval_ms\":1000," \
-          "\"self_cpu_pct\":" decimal ",\"mem_pct\":(null|" decimal ")," \
-          "\"jitter_ms\":" decimal ",\"clock\":\"posix\",\"health\":\"(ok|warn|critical)\"\\}$"
+          "\"self_cpu_pct\":" d2 ",\"mem_pct\":(null|" d2 ")," \
+          "\"jitter_ms\":" d1 ",\"clock\":\"posix\",\"health\":\"(ok|warn|critical)\"\\}$"
 }
 $0 !~ row { bad = 1 }
 END { exit (bad || NR != 5) }

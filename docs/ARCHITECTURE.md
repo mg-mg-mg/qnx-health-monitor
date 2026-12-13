@@ -20,7 +20,7 @@
 
 ## Sampling clocks
 
-The host uses `CLOCK_MONOTONIC` and labels samples `posix`. The QNX build uses `ClockCycles()` and labels samples `qnx`. At start-up it spends one deliberate 250 ms window measuring the counter against `CLOCK_MONOTONIC` to obtain the counter frequency, then derives every later timestamp from cycle deltas alone. A dedicated window is used because a short first sample gap makes the ratio noisy, and the syspage `cycles_per_sec` field is not used so the build does not depend on the syspage layout. If the window yields no usable ratio, the clock falls back to `CLOCK_MONOTONIC` for that run.
+The host uses `CLOCK_MONOTONIC` and labels samples `posix`. The QNX build uses `ClockCycles()`; at start-up it spends one deliberate 250 ms window measuring the counter against `CLOCK_MONOTONIC` to obtain the counter frequency, then derives every later timestamp from cycle deltas alone. A dedicated window is used because a short first sample gap makes the ratio noisy, and the syspage `cycles_per_sec` field is not used so the build does not depend on the syspage layout. If the window yields no usable ratio, the clock falls back to `CLOCK_MONOTONIC` for that run and every sample is labelled `qnx-monotonic` instead of `qnx`, so a reader can tell which source produced the timestamps.
 
 ## Health model
 

@@ -5,7 +5,7 @@ BEGIN {
     number = "-?" integer "(\\.[0-9]+)?([eE][+-]?[0-9]+)?"
     row = "^\\{\"sample\":" integer ",\"t_ms\":" integer ",\"interval_ms\":" integer \
           ",\"self_cpu_pct\":" number ",\"mem_pct\":(null|" number ")," \
-          "\"jitter_ms\":" number ",\"clock\":\"(posix|qnx)\",\"health\":\"(ok|warn|critical)\"\\}$"
+          "\"jitter_ms\":" number ",\"clock\":\"(posix|qnx|qnx-monotonic)\",\"health\":\"(ok|warn|critical)\"\\}$"
     heading = "%-8s %10s %10s %8s %9s  %s\n"
     print_header = 1
 }

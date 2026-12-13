@@ -20,6 +20,10 @@
  */
 #define CALIBRATION_MS 250
 
+/* Set once calibration succeeds; the clock label reports which source drives
+ * the timestamps, so a fallback run is never labelled as a cycle-counter run. */
+static int calibrated;
+
 int probe_clock_start(probe_clock_t *clock)
 {
     double before;
@@ -27,7 +31,9 @@ int probe_clock_start(probe_clock_t *clock)
     uint64_t first_cycle = ClockCycles();
     struct timespec window = { CALIBRATION_MS / 1000,
                                (CALIBRATION_MS % 1000) * 1000000L };
-    while (nanosleep(&window, &window) == -1 && errno == EINTR) { /* resumed */ }
+    while (nanosleep(&window, &window) == -1) {
+        if (errno != EINTR) return -1;
+    }
     double after;
     if (probe_monotonic(&after) == -1) return -1;
     uint64_t last_cycle = ClockCycles();
@@ -37,7 +43,13 @@ int probe_clock_start(probe_clock_t *clock)
     clock->cycles_per_second = 0.0;
     if (span > 0.0 && last_cycle > first_cycle)
         clock->cycles_per_second = (double)(last_cycle - first_cycle) / span;
+    calibrated = clock->cycles_per_second > 0.0;
     return 0;
+}
+
+const char *probe_clock_label(void)
+{
+    return calibrated ? PROBE_CLOCK_NAME : "qnx-monotonic";
 }
 
 int probe_clock_read(probe_clock_t *clock, double *elapsed)

@@ -24,5 +24,6 @@ int probe_clock_read(probe_clock_t *clock, double *elapsed);
 int probe_cpu_seconds(double *seconds);
 double probe_memory_pct(void);
 int probe_sleep(long interval_ms, const volatile sig_atomic_t *stopped);
+const char *probe_clock_label(void);
 
 #endif

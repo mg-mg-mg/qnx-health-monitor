@@ -156,7 +156,6 @@ static int io_error(const char *operation)
 
 static int take_samples(const options_t *o, summary_t *summary)
 {
-    const char *clock_name = PROBE_CLOCK_NAME;
     if (o->csv && !o->quiet && emit_csv_header() == -1)
         return io_error("write stdout");
 
@@ -164,6 +163,7 @@ static int take_samples(const options_t *o, summary_t *summary)
     double previous_cpu;
     if (probe_cpu_seconds(&previous_cpu) == -1) return io_error("read process CPU");
     if (probe_clock_start(&clock) == -1) return io_error("start sampling clock");
+    const char *clock_name = probe_clock_label();
 
     double previous_elapsed = 0.0;
     while (!stopped && (o->samples == 0 || summary->samples < (unsigned long long)o->samples)) {
@@ -208,7 +208,7 @@ static int print_summary(const options_t *o, const summary_t *s)
         "max_jitter_ms=%s interval_ms=%ld clock=%s fail_on=%s\n",
         s->samples, health_name(s->worst), metric_text(cpu, s->max_cpu, "null"),
         metric_text(mem, s->max_mem, "null"), metric_text(jitter, s->max_jitter, "null"),
-        o->interval_ms, PROBE_CLOCK_NAME,
+        o->interval_ms, probe_clock_label(),
         o->fail_on == HEALTH_OK ? "never" : health_name(o->fail_on));
     return written < 0 || fflush(stderr) == EOF ? io_error("write summary") : 0;
 }

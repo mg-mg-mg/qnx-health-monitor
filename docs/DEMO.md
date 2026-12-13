@@ -61,7 +61,7 @@ kill "$load_pid"
 
 ## 2:20–2:50 | Summarize on the host
 
-In the host terminal, stream a fresh run directly into the host summarizer. Point out the table and the final severity counts.
+In the host terminal, stream a fresh run into the host summarizer. Confirm the run finished before you trust the table; the summarizer's exit status describes the data, not the link.
 
 ```sh
 ssh root@target "/tmp/healthmon-qnx -n 200 -i 100" | ./tools/summarize.sh

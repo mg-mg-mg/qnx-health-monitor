@@ -28,5 +28,5 @@
    “QNX SDP 8.0 built `healthmon-qnx` for [target ABI] using [exact qcc command].”
 2. `TO FILL: <complete this sentence with the recorded values>`
    “On [QNX 8.0 target identified by uname -a], [sample command] produced JSON lines.”
-3. `TO FILL: <complete this sentence with the recorded values>`
+3. `TO FILL: <complete this sentence with the recorded values — paste the clock value exactly as printed; qnx means the cycle counter drove the timestamps, qnx-monotonic means the run fell back to CLOCK_MONOTONIC>`
    “Target sample [sample number] reported `"clock":"qnx"`, the clock backed by `ClockCycles()` in `src/probe_qnx.c`.”

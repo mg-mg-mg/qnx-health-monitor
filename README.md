@@ -101,11 +101,16 @@ The one-sample JSON run printed this summary to stderr.
 summary samples=1 worst=ok max_self_cpu_pct=0.00 max_mem_pct=33.19 max_jitter_ms=0.00 interval_ms=1000 clock=posix fail_on=never
 ```
 
-Capture a target run and pass it to the host summarizer to display the samples and severity counts.
+Capture a target run and pass it to the host summarizer. Check the capture status first: a run that dies mid-stream still parses, so the exit status of `ssh` is what tells you the capture failed.
 
 ```sh
-ssh root@target "/tmp/healthmon-qnx -n 200 -i 100" > run.jsonl; ./tools/summarize.sh < run.jsonl
+ssh root@target "/tmp/healthmon-qnx -n 200 -i 100" > run.jsonl || { echo "capture failed" >&2; exit 1; }
+./tools/summarize.sh < run.jsonl
 ```
+
+`tools/summarize.sh` exits `3` when a critical sample is present, `4` when a warning is present, `2` on malformed or empty input, and `0` otherwise, so the pipeline can gate a build.
+
+`clock` is `qnx` when the QNX cycle counter drives the timestamps, `qnx-monotonic` when that counter could not be calibrated and `CLOCK_MONOTONIC` was used instead, and `posix` on the host build.
 
 ## How it works
 
