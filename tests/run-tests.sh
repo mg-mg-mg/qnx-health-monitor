@@ -61,11 +61,16 @@ wait "$pid" || fail 'watch did not exit successfully'
     fail 'watch yielded no samples'
 printf '%s\n' 'ok samples 0 exits cleanly on SIGTERM'
 
-expect_status 3 ./healthmon --fail-on critical --critical 1 --warn 0 -n 3 -i 0
-printf '%s\n' 'ok critical exit status'
+expect_status 0 ./healthmon -n 1
+if grep -q '"mem_pct":null' "$tmp/out"; then
+    printf '%s\n' 'skip memory-based exit statuses: host memory metric is unavailable'
+else
+    expect_status 3 ./healthmon --fail-on critical --critical 1 --warn 0 -n 3 -i 0
+    printf '%s\n' 'ok critical exit status'
 
-expect_status 4 ./healthmon --fail-on warn --critical 1 --warn 0 -n 1
-printf '%s\n' 'ok warn exit status for critical sample'
+    expect_status 4 ./healthmon --fail-on warn --critical 1 --warn 0 -n 1
+    printf '%s\n' 'ok warn exit status for critical sample'
+fi
 
 expect_status 0 ./healthmon -n 1 --rt 0
 [ "$(grep -c '^healthmon: warning: SCHED_FIFO' "$tmp/err")" -eq 1 ] ||
