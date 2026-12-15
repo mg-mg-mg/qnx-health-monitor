@@ -1,14 +1,12 @@
 # QNX Health Monitor
 
-A dependency-free health monitor for QNX 8.0 targets that samples system memory pressure and its own sampling lateness, prints one JSON object per line by default, and exits nonzero when a threshold trips under the selected `--fail-on` policy, so a bring-up engineer or a CI job gets a verdict without installing a profiler.
+QNX Health Monitor checks memory use and sampling delays on QNX 8.0. Run it over SSH with `--fail-on warn` to let CI flag a threshold crossing even if the last sample looks healthy.
 
-## The problem it solves
+In the [QEMU demo](docs/QNX-EVIDENCE.md), the final two readings were below 16%. The host report still caught two earlier readings above 25%. You can [replay the six samples](#replay-the-demo-without-an-sdk) on macOS or Linux without installing QNX.
 
-During QNX 8.0 board bring-up, there may be no profiler or dashboard on the target. One binary answers two questions. Is this target under memory pressure, and is the sampling loop keeping its timing promise?
+## What the timing numbers mean
 
-## Why QNX and real-time timing
-
-The monitor reports sampling lateness (jitter) as a first-class metric. `--rt` can raise the monitor to `SCHED_FIFO` priority so other work is less likely to delay its samples. The QNX build measures timing with QNX's high-resolution `ClockCycles()` counter.
+The monitor uses `ClockCycles()` on QNX to measure how far each sample falls behind schedule. It cannot tell you whether another application met its deadlines. Use `--rt` to request `SCHED_FIFO` when you want to see how scheduling priority affects the monitor.
 
 ## Features
 

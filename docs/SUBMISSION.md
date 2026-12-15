@@ -2,25 +2,41 @@
 
 **Category:** Developer Tooling & Host Tools
 
-**Elevator pitch:** Catch memory and timing regressions during QNX 8.0 bring-up with one target binary, a readable host report, and a CI exit code.
+**Elevator pitch:** Memory usage fell below 16%, but two earlier readings crossed 25%. QNX Health Monitor lets CI catch both warnings after the system recovers.
 
 ## About the project
 
-### What happens when a build boots but uses more memory?
+### Why the last reading wasn't enough
 
-An industrial controller can boot successfully and still be a bad build: memory headroom may have shrunk, or a periodic sampling loop may be falling behind. On an early QNX image, there may be no profiler or dashboard to check that. QNX Health Monitor turns those checks into a repeatable gate, so an engineer or a CI job can detect a regression before moving on to deeper debugging.
+The last two samples in my QNX demo showed memory usage below 16%. The host script still returned exit code `4`. Two earlier samples had crossed the 25% warning threshold, and I wanted CI to catch that even after memory use returned to normal.
 
-### From target sample to a CI verdict
+### Why I built it
 
-Run one binary with no third-party runtime dependencies on the target. It emits JSON Lines or CSV with physical-memory usage, its own CPU use, and sampling lateness. Configurable thresholds determine health. The target can return a nonzero exit code to CI; the host-side shell summarizer turns a captured run into readable rows and severity counts. No dashboard, agent, or service needs to run on the target.
+I wanted to check memory use right after boot, even on a QNX image without a profiler. I wrote a small C program I can copy to the target and run over SSH. It needs no third-party libraries. I keep the reporting script on the host so I can change how I inspect a capture without rebuilding the target binary.
 
-### What happened on QNX 8.0
+### What I measured in QEMU
 
-I cross-compiled with QNX SDP 8.0 and ran the binary on QNX OS 8.0.0 x86-64 in QEMU. On that VM, a controlled 160 MiB shared-memory load moved measured usage from 15.85% to a peak of 31.43%. The configured 25% warning threshold triggered `warn` and exit code `4`. Removing the load returned usage to 15.75% and `ok`. The host reported two warnings out of six samples, even though the last sample was healthy. Replay the exact capture on macOS or Linux with `./tools/summarize.sh < examples/qnx-memory-demo.jsonl`. The expected exit code is `4`. These are observed VM results, not hardware latency benchmarks. The tool measures its own sample lateness, not application deadline compliance.
+I built the x86-64 binary with QNX SDP 8.0 and ran it on QNX OS 8.0.0 in a 1 GiB VM. I took two samples per run, 500 ms apart.
 
-### Why QNX matters
+Memory usage started at 15.85%. I allocated 160 MiB of shared memory and measured 31.43% and 31.39%. With `--warn 25 --fail-on warn`, the target returned `4`. After I freed the memory, the recovery run passed. The [host script](../tools/summarize.sh) read all six samples across the three runs and counted both warnings.
 
-[`src/probe_qnx.c`](../src/probe_qnx.c) uses `ClockCycles()` to timestamp samples and combines physical RAM ranges from the QNX syspage with free RAM reported by QNX procfs. The output labels the actual clock source, so a monotonic-clock fallback is not mistaken for the cycle counter. The native target binary supports `SCHED_FIFO` when the system permits it. [`Makefile`](../Makefile) builds it with `qcc`, while [`tools/summarize.sh`](../tools/summarize.sh) runs on the host.
+### What I fixed during testing
+
+During testing, I found that an interrupted check could report success before it had collected all the requested samples. I changed the monitor to return `2` when a finite run ends early or QNX can't provide a memory reading. I verified both cases in the VM by interrupting a run and simulating a missing reading in a test build.
+
+### How the QNX probe works
+
+The [probe](../src/probe_qnx.c) gets physical RAM ranges from the QNX syspage and free memory from procfs. I use `ClockCycles()` to check how far each sample falls behind schedule. The `clock` field tells me if it fell back to the monotonic clock. This measures the monitor's own timing, not whether another application met its deadlines.
+
+### Replay the six samples
+
+From the repository root on macOS or Linux, run this without installing QNX:
+
+```sh
+./tools/summarize.sh < examples/qnx-memory-demo.jsonl
+```
+
+Expect `worst=warn samples=6 critical=0 warn=2` and exit code `4`. To repeat the allocation and recovery in your own VM, follow the [codelab](../docs/CODELAB.md).
 
 ## Build and run instructions
 

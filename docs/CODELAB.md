@@ -1,8 +1,10 @@
 # Turn a QNX 8.0 memory smoke test into a CI gate
 
-**Goal:** start with a healthy QNX VM, produce a measurable memory warning with a controlled load, verify the exit code that CI consumes, then recover. The guest test was verified on QNX OS 8.0.0 x86-64 in QEMU. The host commands below describe a Linux setup; the recorded VM used macOS QEMU and a Linux build container. This is a VM smoke test, not a real-time performance benchmark or a production load test.
+Set a 25% memory warning threshold in a QNX VM, allocate 160 MiB, then free it. The loaded run should return `4` and the recovery run should return `0`. You can also replay the three recorded runs together to see why the host still reports two warnings.
 
-## Start with a 10-second replay
+I tested the guest commands on QNX OS 8.0.0 x86-64 in QEMU on macOS, using a Linux build container. The host setup below assumes Linux. This exercise checks CI behavior in a VM, not real-time performance on hardware.
+
+## Replay the demo without QNX
 
 From the repository root on macOS or Linux, run `./tools/summarize.sh < examples/qnx-memory-demo.jsonl`. The expected exit code is 4: two of the six captured samples exceeded the warning threshold. The sample index restarts at zero in each of the three runs. This replays saved data; it does not boot a guest.
 
@@ -70,6 +72,6 @@ ssh -i "$HOME/.ssh/qnx_demo" root@TARGET '/tmp/healthmon-qnx -n 6 -i 250' > samp
     ./tools/summarize.sh < samples.jsonl
 ```
 
-You now have two useful outputs: a target-side nonzero exit gate for automation and a readable host summary for debugging. To test timing separately, enable `--jitter-warn` with a threshold chosen for your environment. The jitter metric measures the monitor's sampling lateness, not the deadlines of other applications.
+To test timing separately, enable `--jitter-warn` with a threshold chosen for your environment. The jitter metric measures the monitor's sampling lateness, not the deadlines of other applications.
 
 [Verified build and run output](QNX-EVIDENCE.md) · [Source and command reference](../README.md)
