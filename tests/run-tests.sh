@@ -61,6 +61,20 @@ wait "$pid" || fail 'watch did not exit successfully'
     fail 'watch yielded no samples'
 printf '%s\n' 'ok samples 0 exits cleanly on SIGTERM'
 
+./healthmon -n 10 -i 1000 >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+sleep 1
+kill -TERM "$pid" || fail 'finite collection terminated too early'
+status=0
+wait "$pid" || status=$?
+[ "$status" -eq 2 ] && grep -q 'interrupted before all requested samples' "$tmp/err" ||
+    fail 'incomplete finite collection should not pass'
+printf '%s\n' 'ok incomplete finite collection exits 2'
+
+expect_status 4 sh tools/summarize.sh < examples/qnx-memory-demo.jsonl
+grep -q '^worst=warn samples=6 critical=0 warn=2$' "$tmp/out" || fail 'QNX replay verdict'
+printf '%s\n' 'ok QNX guest replay retains two warnings after recovery'
+
 expect_status 0 ./healthmon -n 1
 if grep -q '"mem_pct":null' "$tmp/out"; then
     printf '%s\n' 'skip memory-based exit statuses: host memory metric is unavailable'

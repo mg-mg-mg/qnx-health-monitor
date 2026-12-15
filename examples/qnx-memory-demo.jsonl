@@ -1,0 +1,6 @@
+{"sample":0,"t_ms":0,"interval_ms":500,"self_cpu_pct":0.00,"mem_pct":15.85,"jitter_ms":0.0,"clock":"qnx","health":"ok"}
+{"sample":1,"t_ms":506,"interval_ms":500,"self_cpu_pct":0.00,"mem_pct":15.85,"jitter_ms":6.0,"clock":"qnx","health":"ok"}
+{"sample":0,"t_ms":0,"interval_ms":500,"self_cpu_pct":0.00,"mem_pct":31.43,"jitter_ms":0.0,"clock":"qnx","health":"warn"}
+{"sample":1,"t_ms":503,"interval_ms":500,"self_cpu_pct":0.00,"mem_pct":31.39,"jitter_ms":3.7,"clock":"qnx","health":"warn"}
+{"sample":0,"t_ms":0,"interval_ms":500,"self_cpu_pct":0.00,"mem_pct":15.75,"jitter_ms":0.0,"clock":"qnx","health":"ok"}
+{"sample":1,"t_ms":507,"interval_ms":500,"self_cpu_pct":0.00,"mem_pct":15.72,"jitter_ms":7.1,"clock":"qnx","health":"ok"}

@@ -5,7 +5,10 @@
 #include "probe.h"
 
 #include <errno.h>
+#include <string.h>
 #include <sys/neutrino.h>
+#include <sys/stat.h>
+#include <sys/syspage.h>
 #include <time.h>
 
 /*
@@ -63,6 +66,28 @@ int probe_clock_read(probe_clock_t *clock, double *elapsed)
     if (probe_monotonic(&now) == -1) return -1;
     *elapsed = now - clock->origin;
     return 0;
+}
+double probe_memory_pct(void)
+{
+    const struct asinfo_entry *entries = SYSPAGE_ENTRY(asinfo);
+    const char *names = SYSPAGE_ENTRY(strings)->data;
+    size_t count = SYSPAGE_ENTRY_SIZE(asinfo) / sizeof(*entries);
+    uint64_t total = 0;
+    struct stat proc;
+
+    /* QNX procfs reports free physical memory in the /proc directory size. */
+    if (stat("/proc", &proc) != 0 || proc.st_size < 0) return -1.0;
+    for (size_t i = 0; i < count; ++i) {
+        const struct asinfo_entry *entry = &entries[i];
+        if (strcmp(names + entry->name, "ram") != 0) continue;
+        if (entry->end < entry->start) return -1.0;
+        uint64_t span = entry->end - entry->start;
+        if (UINT64_MAX - total <= span) return -1.0;
+        total += span + 1;
+    }
+    uint64_t available = (uint64_t)proc.st_size;
+    if (!total || available > total) return -1.0;
+    return 100.0 * (double)(total - available) / (double)total;
 }
 #else
 /* The host gets its clock from probe_posix.c and needs no QNX headers. */

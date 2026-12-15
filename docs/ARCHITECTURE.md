@@ -3,8 +3,8 @@
 | File | Responsibility |
 | --- | --- |
 | `src/main.c` | Parses options, handles signals, runs the sampling loop, and turns a run's worst health into an exit status. |
-| `src/probe_posix.c` | Provides the host clock and the shared probes for process CPU, system memory, and sleeping between samples. |
-| `src/probe_qnx.c` | Supplies the QNX sampling clock using `ClockCycles()`. |
+| `src/probe_posix.c` | Provides the host clock and host memory probe, plus shared process CPU and sleep functions. |
+| `src/probe_qnx.c` | Supplies the QNX sampling clock using `ClockCycles()` and reads memory from syspage RAM ranges and procfs. |
 | `src/health.c` | Validates thresholds, classifies samples, and implements `--self-test`. |
 | `src/format.c` | Formats JSON and CSV samples and supplies metric text for the run summary. |
 | `src/rt.c` | Requests `SCHED_FIFO` scheduling at the selected priority. |
@@ -30,7 +30,7 @@ The host uses `CLOCK_MONOTONIC` and labels samples `posix`. The QNX build uses `
 | `jitter_ms` | The measured gap between samples minus the configured interval, floored at zero. This axis is enabled by `--jitter-warn`. The critical threshold defaults to three times the warning threshold. |
 | `self_cpu_pct` | The monitor's CPU time as a percentage of elapsed time between samples. It is reported and excluded from classification. |
 
-A value at or above the critical threshold is `critical`. A value at or above the warning threshold is `warn` if it falls below critical. Otherwise the axis is `ok`. The sample takes the worst severity across the enabled axes, and the run retains the worst severity across samples. An unavailable memory reading appears as `null` in JSON and contributes no severity.
+A value at or above the critical threshold is `critical`. A value at or above the warning threshold is `warn` if it falls below critical. Otherwise the axis is `ok`. The sample takes the worst severity across the enabled axes, and the run retains the worst severity across samples. The portable host can emit `null` if no memory metric is available. On QNX a missing reading is an error (status 2). An interrupted finite run also returns 2; watch mode can be stopped normally. Check the process exit status before relying on a partial summary.
 
 ## Host and target
 

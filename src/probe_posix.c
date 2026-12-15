@@ -52,6 +52,8 @@ int probe_cpu_seconds(double *seconds)
     return 0;
 }
 
+// QNX reports available physical RAM through procfs, not these sysconf values.
+#if !defined(__QNX__)
 double probe_memory_pct(void)
 {
 #if defined(_SC_PHYS_PAGES) && defined(_SC_AVPHYS_PAGES)
@@ -62,6 +64,7 @@ double probe_memory_pct(void)
 #endif
     return -1.0;
 }
+#endif
 
 int probe_sleep(long interval_ms, const volatile sig_atomic_t *stopped)
 {

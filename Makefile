@@ -25,7 +25,7 @@ test: healthmon
 	sh tests/run-tests.sh
 
 qnx: $(SOURCES) $(HEADERS)
-	qcc -V$(QNX_ABI) $(QNX_CFLAGS) -o healthmon-qnx $(SOURCES)
+	qcc -V$(QNX_ABI) $(QNX_CFLAGS) -o healthmon-qnx $(SOURCES) -lm
 
 clean:
 	rm -f healthmon healthmon-qnx *.o

@@ -1,37 +1,31 @@
-# Devpost submission
+# QNX Health Monitor: Devpost submission
 
-**Project name** QNX Health Monitor  
-**Category** Developer Tooling & Host Tools
+**Category:** Developer Tooling & Host Tools
 
-## Description
+**Elevator pitch:** Catch memory and timing regressions during QNX 8.0 bring-up with one target binary, a readable host report, and a CI exit code.
 
-QNX Health Monitor gives board bring-up engineers a way to check system memory pressure and whether the monitor's sampling loop is keeping its interval. A single binary reports memory use, sampling lateness, and its own CPU use. Each sample is one JSON line by default, and CSV is available for spreadsheet use. A CI job can fail on warning or critical health, and a host-side shell script can turn a captured run into a table and severity counts.
+## About the project
 
-## How this uses QNX
+### What happens when a build boots but uses more memory?
 
-On QNX 8.0, `src/probe_qnx.c` reads `ClockCycles()` and calibrates the counter against `CLOCK_MONOTONIC` to measure sample timing. The `qnx` Makefile target uses `qcc` with the QNX SDP 8.0 `gcc_ntoaarch64le` toolchain by default. The `--rt` option requests `SCHED_FIFO` so the monitor can sample at a configured real-time priority when the target permits it.
+An industrial controller can boot successfully and still be a bad build: memory headroom may have shrunk, or a periodic sampling loop may be falling behind. On an early QNX image, there may be no profiler or dashboard to check that. QNX Health Monitor turns those checks into a repeatable gate, so an engineer or a CI job can detect a regression before moving on to deeper debugging.
 
-## Build and run in one line
+### From target sample to a CI verdict
 
-```sh
-. ~/qnx800/qnxsdp-env.sh && make qnx && scp healthmon-qnx root@target:/tmp/ && ssh root@target "/tmp/healthmon-qnx -n 6 -i 1000"
-```
+Run one binary with no third-party runtime dependencies on the target. It emits JSON Lines or CSV with physical-memory usage, its own CPU use, and sampling lateness. Configurable thresholds determine health. The target can return a nonzero exit code to CI; the host-side shell summarizer turns a captured run into readable rows and severity counts. No dashboard, agent, or service needs to run on the target.
 
-Use the QNX target's SSH address in place of `target` if needed.
+### What happened on QNX 8.0
 
-## Repository
+I cross-compiled with QNX SDP 8.0 and ran the binary on QNX OS 8.0.0 x86-64 in QEMU. On that VM, a controlled 160 MiB shared-memory load moved measured usage from 15.85% to a peak of 31.43%. The configured 25% warning threshold triggered `warn` and exit code `4`. Removing the load returned usage to 15.75% and `ok`. The host reported two warnings out of six samples, even though the last sample was healthy. Replay the exact capture on macOS or Linux with `./tools/summarize.sh < examples/qnx-memory-demo.jsonl`. The expected exit code is `4`. These are observed VM results, not hardware latency benchmarks. The tool measures its own sample lateness, not application deadline compliance.
 
-[https://github.com/mg-mg-mg/qnx-health-monitor](https://github.com/mg-mg-mg/qnx-health-monitor)
+### Why QNX matters
 
-## Devpost required fields checklist
+[`src/probe_qnx.c`](../src/probe_qnx.c) uses `ClockCycles()` to timestamp samples and combines physical RAM ranges from the QNX syspage with free RAM reported by QNX procfs. The output labels the actual clock source, so a monotonic-clock fallback is not mistaken for the cycle counter. The native target binary supports `SCHED_FIFO` when the system permits it. [`Makefile`](../Makefile) builds it with `qcc`, while [`tools/summarize.sh`](../tools/summarize.sh) runs on the host.
 
-- [ ] Enter the project name and a short tagline.
-- [ ] Select **Developer Tooling & Host Tools**.
-- [ ] Paste the project description and the explanation of how it uses QNX.
-- [ ] Enter the technologies used, including C and QNX SDP 8.0.
-- [ ] Add the public source repository link and the build and run command.
-- [ ] Complete the [QNX build and run evidence](QNX-EVIDENCE.md) in the repository.
-- [ ] Add the public YouTube demo URL.
-- [ ] Complete the entrant and team information in Devpost.
+## Build and run instructions
 
-**Submit only after the QNX build/run evidence and the public YouTube URL are in place.**
+QNX SDP 8.0, GCC 12.2.0, target ABI `gcc_ntox86_64`; verified on QNX OS 8.0.0 x86-64 in QEMU. Source `qnxsdp-env.sh`, run `make qnx QNX_ABI=gcc_ntox86_64`, copy `healthmon-qnx` to the guest via SSH, and run `/tmp/healthmon-qnx -n 6 -i 1000`. Use the [codelab](CODELAB.md) to repeat the controlled memory test end to end, and see [QNX evidence](QNX-EVIDENCE.md) for the exact compiler command and output. AArch64 was cross-compiled separately, not run on hardware.
+
+## AI tools used
+
+Pickle AI helped plan setup. I used Aside (OpenAI) for code changes, debugging, testing and submission materials, Humanizer for script editing, Kokoro for narration, and Whisper and WhisperX for transcript and timing checks.

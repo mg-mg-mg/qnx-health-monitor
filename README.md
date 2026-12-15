@@ -18,6 +18,19 @@ The monitor reports sampling lateness (jitter) as a first-class metric. `--rt` c
 - Optional `SCHED_FIFO` scheduling and an end-of-run summary on stderr.
 - Host-side pipeline that sends target JSON over SSH to `tools/summarize.sh` for a table, severity counts, and an exit status.
 
+## Replay the demo without an SDK
+
+From the repository root on macOS or Linux, replay the six original QNX samples (two per phase). The host script reports the worst severity across the entire capture, even after memory returns to normal.
+
+```sh
+status=0
+./tools/summarize.sh < examples/qnx-memory-demo.jsonl || status=$?
+printf 'Host verdict: %s\n' "$status"
+test "$status" -eq 4
+```
+
+Expected: `worst=warn samples=6 critical=0 warn=2` and status `4`. The demo VM reported peak memory use of **15.85% → 31.43% → 15.75%**. [Repeat the experiment](docs/CODELAB.md) · [Inspect the captured rows](examples/qnx-memory-demo.jsonl) · [Check the build evidence](docs/QNX-EVIDENCE.md)
+
 ## Build and run
 
 ### Host
@@ -35,19 +48,19 @@ make test
 | Setting | Value |
 | --- | --- |
 | QNX version | QNX SDP 8.0 (QNX Everywhere) |
-| Toolchain | `qcc -Vgcc_ntoaarch64le` with the default `QNX_ABI` |
-| Target | `aarch64le`, QEMU or Raspberry Pi 5 class hardware |
+| Toolchain | `qcc -Vgcc_ntox86_64` for the verified VM |
+| Target | QNX OS 8.0.0 x86-64 in QEMU |
 
 Replace `<target>` with the target's SSH address.
 
 ```sh
 . ~/qnx800/qnxsdp-env.sh
-make qnx
+make qnx QNX_ABI=gcc_ntox86_64
 scp healthmon-qnx root@<target>:/tmp/
 ssh root@<target> "/tmp/healthmon-qnx -n 6 -i 1000"
 ```
 
-With the QNX QEMU target from QNX Everywhere, follow the QNX SDP 8.0 Quick Start guide, then run the same binary inside the guest.
+For AArch64 targets, `make qnx` defaults to `gcc_ntoaarch64le`. This ABI was cross-compiled separately, not run on hardware. For SSH identity and VM setup, follow the [codelab](docs/CODELAB.md).
 
 ## Usage
 
@@ -73,7 +86,7 @@ Usage: healthmon [options]
 | Exit code | Meaning |
 | --- | --- |
 | `0` | OK under the selected `--fail-on` policy. |
-| `2` | Usage or I/O error. |
+| `2` | Usage or I/O error, incomplete finite capture, or missing QNX memory reading. |
 | `3` | A critical sample was seen with `--fail-on critical`. |
 | `4` | A warning or critical sample was seen with `--fail-on warn`. |
 
@@ -122,7 +135,7 @@ Each sample takes the worst severity across the enabled axes, in order `ok`, `wa
 
 ## QNX evidence
 
-`src/probe_qnx.c` implements the `ClockCycles()` clock, and the `qnx` Makefile target builds `healthmon-qnx`. The entrant fills in the build and run evidence sheet when the binary runs on QNX 8.0. [QNX clock source](src/probe_qnx.c) · [Makefile](Makefile) · [QNX evidence sheet](docs/QNX-EVIDENCE.md)
+`src/probe_qnx.c` implements the `ClockCycles()` clock, and the `qnx` Makefile target builds `healthmon-qnx`. Verified on QNX OS 8.0.0 x86-64 in QEMU. The [codelab](docs/CODELAB.md) reproduces a healthy baseline, a controlled memory warning and CI exit, and recovery. [QNX clock source](src/probe_qnx.c) · [Makefile](Makefile) · [QNX evidence sheet](docs/QNX-EVIDENCE.md)
 
 ## Verified / not verified
 
@@ -130,10 +143,10 @@ Each sample takes the worst severity across the enabled axes, in order `ok`, `wa
 | --- | --- |
 | Host build | Verified on this machine with a C99 compiler. |
 | Host self-test | Verified on this machine. |
-| Host integration suite | All 12 checks verified on this machine. The count includes the self-test and summarizer checks. |
+| Host integration suite | Linux: all checks passed. macOS skips two memory-based exit checks when the host metric is unavailable. |
 | Host summarizer | Verified on this machine for severity counts, exit statuses, and malformed input. |
 | Host CI recipe | `ci/host-ci.yml` runs the same host checks on `ubuntu-latest`; copy it to `.github/workflows/ci.yml` to enable it. |
-| QNX target build and run | Not verified by this repository's automated checks. |
+| QNX target build and run | Verified manually in the x86-64 QEMU guest. Host tests replay recorded QNX output; they do not boot QNX. |
 
 ## License
 

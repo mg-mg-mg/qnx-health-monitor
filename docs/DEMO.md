@@ -1,34 +1,12 @@
-# Three-minute recording script
+# Reproduce the submitted demo
 
-## 0:00–0:20 | The problem
+The video uses the x86-64 QEMU guest, a controlled 160 MiB allocation, and a 25% warning threshold. See [the codelab](CODELAB.md) for the commands and [the captured output](QNX-EVIDENCE.md) for the measured results. The six original rows can be replayed with `./tools/summarize.sh < examples/qnx-memory-demo.jsonl`. A return code of 4 is expected.
 
-Show the host terminal and the QNX guest. Say, “During QNX board bring-up I have no profiler or dashboard. I need one binary to tell me whether memory is under pressure and whether my sampling loop is waking up on time.”
+## Optional experiment: scheduling under contention
 
-## 0:20–0:50 | Build on the host
+The following is an alternative exercise, not the submitted video or a claim about the measurements above.
 
-Type this in the repository directory. Leave the `qcc -Vgcc_ntoaarch64le` compiler line visible.
-
-```sh
-. ~/qnx800/qnxsdp-env.sh; make qnx
-```
-
-## 0:50–1:20 | Run on QNX 8.0
-
-In the host terminal, copy the binary and open a guest shell. Use the guest's address in place of `target` if needed.
-
-```sh
-scp healthmon-qnx root@target:/tmp/
-ssh root@target
-```
-
-In the guest shell, show one JSON object arriving each second. Point to `clock`, `mem_pct`, and `jitter_ms`.
-
-```sh
-cd /tmp
-./healthmon-qnx -n 6 -i 1000
-```
-
-## 1:20–1:50 | Show contention
+### Show contention
 
 Start the monitor in the first guest shell and show its idle `ok` readings.
 
@@ -45,7 +23,7 @@ load_pid=$!
 
 Return to the first shell and point to rising jitter and the change from `ok` to `warn` when a sample reaches 40 ms of lateness.
 
-## 1:50–2:20 | Gate, then recover
+### Gate, then recover
 
 With the competing job still running, press Ctrl-C in the first shell to stop watch mode and type the gate command. It keeps the jitter axis enabled, so the exit status reflects sampling lateness the way a bring-up or CI job would receive it.
 
@@ -59,22 +37,10 @@ Show the status. `4` means a warning or critical sample was seen; `0` means ever
 kill "$load_pid"
 ```
 
-## 2:20–2:50 | Summarize on the host
+### Summarize on the host
 
 In the host terminal, stream a fresh run into the host summarizer. Confirm the run finished before you trust the table; the summarizer's exit status describes the data, not the link.
 
 ```sh
 ssh root@target "/tmp/healthmon-qnx -n 200 -i 100" | ./tools/summarize.sh
 ```
-
-## 2:50–3:00 | Close
-
-Show `https://github.com/mg-mg-mg/qnx-health-monitor` on screen once. Say, “The target produces the samples. The host can turn them into a readable verdict for bring-up or CI.”
-
-## Before you record
-
-- Rehearse on the guest and confirm that the competing loop produces a `warn` sample at the displayed threshold. The transition depends on guest scheduling and load. Show the observed result if the loop does not reach the threshold.
-- Keep the finished recording under three minutes and publish it as a public YouTube video.
-- Leave out third-party music and logos.
-- Show the repository URL once.
-- Speak over the recording and explain the live results as they appear.

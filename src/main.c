@@ -185,6 +185,12 @@ static int take_samples(const options_t *o, summary_t *summary)
             .mem_pct = probe_memory_pct(),
             .jitter_ms = lateness_ms > 0.0 ? lateness_ms : 0.0
         };
+#if defined(__QNX__)
+        if (sample.mem_pct < 0.0) {
+            fputs("healthmon: QNX physical memory reading unavailable\n", stderr);
+            return 2;
+        }
+#endif
         sample.health = classify(&sample, &o->thresholds);
         if (!o->quiet && emit_sample(&sample, o->csv, clock_name) == -1)
             return io_error("write stdout");
@@ -241,6 +247,10 @@ int main(int argc, char **argv)
     int status = take_samples(&o, &summary);
     if (!o.no_summary && print_summary(&o, &summary) != 0) return 2;
     if (status != 0) return status;
+    if (o.samples > 0 && summary.samples < (unsigned long long)o.samples) {
+        fputs("healthmon: interrupted before all requested samples were collected\n", stderr);
+        return 2;
+    }
     if (o.fail_on == HEALTH_CRITICAL && summary.worst == HEALTH_CRITICAL) return 3;
     if (o.fail_on == HEALTH_WARN && summary.worst >= HEALTH_WARN) return 4;
     return 0;
